@@ -123,7 +123,8 @@ public class EmailService : IEmailService
 
                 using var client = new SmtpClient(smtpHost, smtpPort)
                 {
-                    EnableSsl = enableSsl
+                    EnableSsl = enableSsl,
+                    Timeout = 2500
                 };
 
                 if (!string.IsNullOrWhiteSpace(smtpUser) && !string.IsNullOrWhiteSpace(smtpPass))
@@ -140,9 +141,21 @@ public class EmailService : IEmailService
                 };
                 mailMessage.To.Add(new MailAddress(toEmail, userName));
 
-                await client.SendMailAsync(mailMessage);
-                _logger.LogInformation("✅ Real SMTP email dispatched successfully to {ToEmail}", toEmail);
-                return true;
+                using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2.5));
+                var sendTask = client.SendMailAsync(mailMessage);
+                var completedTask = await Task.WhenAny(sendTask, Task.Delay(2500, cts.Token));
+
+                if (completedTask == sendTask)
+                {
+                    await sendTask;
+                    _logger.LogInformation("✅ Real SMTP email dispatched successfully to {ToEmail}", toEmail);
+                    return true;
+                }
+                else
+                {
+                    _logger.LogWarning("⚠️ SMTP email dispatch timed out after 2.5s (outbound SMTP port 587 likely blocked by host). Falling back to direct verification link.");
+                    return false;
+                }
             }
             catch (Exception ex)
             {

@@ -178,6 +178,7 @@ app.MapGet("/", () => Results.Ok(new
     message = "Rent Lehenga API is running successfully!", 
     database = "PostgreSQL Connected",
     jwtAuth = "Enabled",
+    version = "1.0.3-fast-async-email",
     timestamp = DateTime.UtcNow 
 }));
 

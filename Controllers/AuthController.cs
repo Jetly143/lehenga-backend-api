@@ -19,12 +19,21 @@ public class AuthController : ControllerBase
     private readonly AppDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly IEmailService _emailService;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<AuthController> _logger;
 
-    public AuthController(AppDbContext context, IConfiguration configuration, IEmailService emailService)
+    public AuthController(
+        AppDbContext context, 
+        IConfiguration configuration, 
+        IEmailService emailService,
+        IServiceScopeFactory scopeFactory,
+        ILogger<AuthController> logger)
     {
         _context = context;
         _configuration = configuration;
         _emailService = emailService;
+        _scopeFactory = scopeFactory;
+        _logger = logger;
     }
 
     /// <summary>
@@ -85,15 +94,22 @@ public class AuthController : ControllerBase
 
         if (isPartner && !string.IsNullOrWhiteSpace(verificationToken))
         {
+            var recipientEmail = user.Email;
+            var recipientName = user.Name;
+            var partnerRole = user.Role;
+            var tokenToVerify = verificationToken;
+
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await _emailService.SendVerificationEmailAsync(user.Email, user.Name, verificationToken, user.Role);
+                    using var scope = _scopeFactory.CreateScope();
+                    var emailSvc = scope.ServiceProvider.GetRequiredService<IEmailService>();
+                    await emailSvc.SendVerificationEmailAsync(recipientEmail, recipientName, tokenToVerify, partnerRole);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // Email delivery logged in EmailService
+                    _logger.LogWarning(ex, "Background email dispatch error for {Email}: {Message}", recipientEmail, ex.Message);
                 }
             });
         }
@@ -597,15 +613,22 @@ public class AuthController : ControllerBase
 
         await _context.SaveChangesAsync();
 
+        var resendRecipientEmail = user.Email;
+        var resendRecipientName = user.Name;
+        var resendPartnerRole = user.Role;
+        var resendToken = token;
+
         _ = Task.Run(async () =>
         {
             try
             {
-                await _emailService.SendVerificationEmailAsync(user.Email, user.Name, token, user.Role);
+                using var scope = _scopeFactory.CreateScope();
+                var emailSvc = scope.ServiceProvider.GetRequiredService<IEmailService>();
+                await emailSvc.SendVerificationEmailAsync(resendRecipientEmail, resendRecipientName, resendToken, resendPartnerRole);
             }
-            catch
+            catch (Exception ex)
             {
-                // Email delivery logged in EmailService
+                _logger.LogWarning(ex, "Background resend email dispatch error for {Email}: {Message}", resendRecipientEmail, ex.Message);
             }
         });
 
