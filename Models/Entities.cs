@@ -39,6 +39,10 @@ public class User
     [Column("kyc_status")]
     public string KycStatus { get; set; } = Models.KycStatus.NotSubmitted;
 
+    [MaxLength(500)]
+    [Column("rejection_reason")]
+    public string? RejectionReason { get; set; }
+
     [MaxLength(50)]
     [Column("aadhar_number")]
     public string? AadharNumber { get; set; }

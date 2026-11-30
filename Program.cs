@@ -124,6 +124,7 @@ using (var scope = app.Services.CreateScope())
             dbContext.Database.ExecuteSqlRaw(@"
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_email_verified boolean DEFAULT false;
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token varchar(255);
+                ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason varchar(500);
             ");
         }
         catch (Exception ex)

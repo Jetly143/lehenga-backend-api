@@ -266,6 +266,7 @@ public class AuthController : ControllerBase
 
         user.KycStatus = KycStatus.Pending;
         user.IsVerified = false;
+        user.RejectionReason = null;
         user.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -376,6 +377,7 @@ public class AuthController : ControllerBase
 
         user.KycStatus = KycStatus.Verified;
         user.IsVerified = true;
+        user.RejectionReason = null;
         user.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -388,10 +390,10 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Admin Rejects KYC for Partner
+    /// Admin Rejects KYC for Partner with specific reason
     /// </summary>
     [HttpPut("kyc/{userId}/reject")]
-    public async Task<IActionResult> RejectKyc(long userId, [FromQuery] string? reason)
+    public async Task<IActionResult> RejectKyc(long userId, [FromQuery] string? reason, [FromBody] RejectKycDto? body)
     {
         var currentUserId = GetCurrentUserId();
         if (currentUserId != null)
@@ -409,15 +411,20 @@ public class AuthController : ControllerBase
             return NotFound(new { message = "User not found." });
         }
 
+        var finalReason = !string.IsNullOrWhiteSpace(body?.Reason)
+            ? body.Reason.Trim()
+            : (!string.IsNullOrWhiteSpace(reason) ? reason.Trim() : "Document mismatch or illegible upload");
+
         user.KycStatus = KycStatus.Rejected;
         user.IsVerified = false;
+        user.RejectionReason = finalReason;
         user.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
 
         return Ok(new
         {
-            message = $"KYC rejected for {user.Name}. Reason: {reason ?? "Document mismatch"}",
+            message = $"KYC rejected for {user.Name}. Reason: {finalReason}",
             user = MapToUserResponse(user)
         });
     }
@@ -704,6 +711,7 @@ public class AuthController : ControllerBase
             IsVerified = user.IsVerified,
             IsEmailVerified = user.IsEmailVerified,
             EmailVerificationToken = user.EmailVerificationToken,
+            RejectionReason = user.RejectionReason,
             AadharNumber = user.AadharNumber,
             AadharDocUrl = user.AadharDocUrl,
             SelfieVideoUrl = user.SelfieVideoUrl,

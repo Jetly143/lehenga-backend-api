@@ -92,6 +92,7 @@ public class UserResponseDto
     public bool IsVerified { get; set; }
     public bool IsEmailVerified { get; set; }
     public string? EmailVerificationToken { get; set; }
+    public string? RejectionReason { get; set; }
     public string? AadharNumber { get; set; }
     public string? AadharDocUrl { get; set; }
     public string? SelfieVideoUrl { get; set; }
@@ -100,4 +101,9 @@ public class UserResponseDto
     public string? Address { get; set; }
     public string? City { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+public class RejectKycDto
+{
+    public string? Reason { get; set; }
 }
