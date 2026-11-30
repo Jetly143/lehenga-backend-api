@@ -278,14 +278,31 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Get Partner KYC Records (For Admin Identity Center - Shows ALL Partners)
-    /// Supports filtering by role (INDIVIDUAL_OWNER, SHOP_OWNER) and status (PENDING, NOT_SUBMITTED, VERIFIED)
+    /// Get Partner KYC Records (For Admin Identity Center - Shows ALL Partners; For Partners - Shows ONLY Own Record)
+    /// Supports filtering by role (INDIVIDUAL_OWNER, SHOP_OWNER) and status (PENDING, NOT_SUBMITTED, VERIFIED, REJECTED)
     /// </summary>
     [HttpGet("kyc")]
     public async Task<IActionResult> GetPartnerKycs(
         [FromQuery] string? role,
         [FromQuery] string? status)
     {
+        var currentUserId = GetCurrentUserId();
+        User? currentUser = null;
+        if (currentUserId != null)
+        {
+            currentUser = await _context.Users.FindAsync(currentUserId.Value);
+        }
+
+        // Privacy Gate: Non-admin users strictly see ONLY their own KYC record!
+        if (currentUser != null && currentUser.Role != UserRole.Admin)
+        {
+            var myRecord = await _context.Users
+                .Where(u => u.Id == currentUser.Id)
+                .Select(u => MapToUserResponse(u))
+                .ToListAsync();
+            return Ok(myRecord);
+        }
+
         var query = _context.Users
             .Where(u => u.Role == UserRole.IndividualOwner || u.Role == UserRole.ShopOwner)
             .AsQueryable();
@@ -316,6 +333,16 @@ public class AuthController : ControllerBase
     [HttpGet("kyc/pending")]
     public async Task<IActionResult> GetPendingKyc()
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId != null)
+        {
+            var currentUser = await _context.Users.FindAsync(currentUserId.Value);
+            if (currentUser != null && currentUser.Role != UserRole.Admin)
+            {
+                return StatusCode(403, new { message = "Forbidden: Only platform administrators can view the pending KYC audit queue." });
+            }
+        }
+
         var pendingUsers = await _context.Users
             .Where(u => u.KycStatus == KycStatus.Pending)
             .OrderByDescending(u => u.UpdatedAt)
@@ -331,6 +358,16 @@ public class AuthController : ControllerBase
     [HttpPut("kyc/{userId}/verify")]
     public async Task<IActionResult> VerifyKyc(long userId)
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId != null)
+        {
+            var currentUser = await _context.Users.FindAsync(currentUserId.Value);
+            if (currentUser != null && currentUser.Role != UserRole.Admin)
+            {
+                return StatusCode(403, new { message = "Forbidden: Only platform administrators can verify partner KYC." });
+            }
+        }
+
         var user = await _context.Users.FindAsync(userId);
         if (user == null)
         {
@@ -356,6 +393,16 @@ public class AuthController : ControllerBase
     [HttpPut("kyc/{userId}/reject")]
     public async Task<IActionResult> RejectKyc(long userId, [FromQuery] string? reason)
     {
+        var currentUserId = GetCurrentUserId();
+        if (currentUserId != null)
+        {
+            var currentUser = await _context.Users.FindAsync(currentUserId.Value);
+            if (currentUser != null && currentUser.Role != UserRole.Admin)
+            {
+                return StatusCode(403, new { message = "Forbidden: Only platform administrators can reject partner KYC." });
+            }
+        }
+
         var user = await _context.Users.FindAsync(userId);
         if (user == null)
         {
