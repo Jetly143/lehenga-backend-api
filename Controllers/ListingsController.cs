@@ -128,7 +128,19 @@ public class ListingsController : ControllerBase
         if (owner == null)
             return BadRequest(new { message = "Owner account not found." });
 
-        var normalizedSupply = (dto.SupplyType ?? SupplyType.AdminOwn).ToUpper();
+        string normalizedSupply;
+        if (owner.Role == UserRole.ShopOwner)
+        {
+            normalizedSupply = SupplyType.B2BShop;
+        }
+        else if (owner.Role == UserRole.IndividualOwner)
+        {
+            normalizedSupply = SupplyType.P2PIndividual;
+        }
+        else
+        {
+            normalizedSupply = (dto.SupplyType ?? SupplyType.AdminOwn).ToUpper();
+        }
         var normalizedCategory = (dto.Category ?? "BRIDAL").ToUpper();
 
         // Admin-owned inventory is auto-verified, 3rd party listings go to Pending Verification
