@@ -108,7 +108,82 @@ public class EmailService : IEmailService
             _logger.LogWarning("Failed to write to outbox folder: {Message}", ex.Message);
         }
 
-        // Attempt Real SMTP Sending if SMTP configured
+        // 1. Attempt HTTPS API Sending via Brevo (Sendinblue) - Works on Port 443 (Never blocked by cloud hosts like Render)
+        var brevoApiKey = _configuration["Brevo:ApiKey"] ?? Environment.GetEnvironmentVariable("BREVO_API_KEY");
+        if (!string.IsNullOrWhiteSpace(brevoApiKey))
+        {
+            try
+            {
+                using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+                httpClient.DefaultRequestHeaders.Add("api-key", brevoApiKey);
+                var fromEmail = _configuration["Smtp:FromEmail"] ?? "jyotiraut2002@gmail.com";
+                var fromName = _configuration["Smtp:FromName"] ?? "LehengaVerse Luxury Rentals";
+
+                var brevoPayload = new
+                {
+                    sender = new { name = fromName, email = fromEmail },
+                    to = new[] { new { email = toEmail, name = userName } },
+                    subject = subject,
+                    htmlContent = htmlBody
+                };
+
+                var content = new StringContent(System.Text.Json.JsonSerializer.Serialize(brevoPayload), Encoding.UTF8, "application/json");
+                var response = await httpClient.PostAsync("https://api.brevo.com/v3/smtp/email", content);
+                if (response.IsSuccessStatusCode)
+                {
+                    _logger.LogInformation("✅ Email successfully delivered via Brevo HTTPS API to {ToEmail}", toEmail);
+                    return true;
+                }
+                else
+                {
+                    var errBody = await response.Content.ReadAsStringAsync();
+                    _logger.LogWarning("Brevo API returned error ({StatusCode}): {Body}", response.StatusCode, errBody);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Brevo HTTPS API delivery failed: {Message}", ex.Message);
+            }
+        }
+
+        // 2. Attempt HTTPS API Sending via Resend - Works on Port 443 (Never blocked)
+        var resendApiKey = _configuration["Resend:ApiKey"] ?? Environment.GetEnvironmentVariable("RESEND_API_KEY");
+        if (!string.IsNullOrWhiteSpace(resendApiKey))
+        {
+            try
+            {
+                using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(5) };
+                httpClient.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", resendApiKey);
+                var fromEmail = _configuration["Resend:FromEmail"] ?? "onboarding@resend.dev";
+
+                var resendPayload = new
+                {
+                    from = fromEmail,
+                    to = new[] { toEmail },
+                    subject = subject,
+                    html = htmlBody
+                };
+
+                var content = new StringContent(System.Text.Json.JsonSerializer.Serialize(resendPayload), Encoding.UTF8, "application/json");
+                var response = await httpClient.PostAsync("https://api.resend.com/emails", content);
+                if (response.IsSuccessStatusCode)
+                {
+                    _logger.LogInformation("✅ Email successfully delivered via Resend HTTPS API to {ToEmail}", toEmail);
+                    return true;
+                }
+                else
+                {
+                    var errBody = await response.Content.ReadAsStringAsync();
+                    _logger.LogWarning("Resend API returned error ({StatusCode}): {Body}", response.StatusCode, errBody);
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Resend HTTPS API delivery failed: {Message}", ex.Message);
+            }
+        }
+
+        // 3. Attempt Standard SMTP Sending with safe 2.5s socket timeout
         var smtpHost = _configuration["Smtp:Host"];
         if (!string.IsNullOrWhiteSpace(smtpHost))
         {
