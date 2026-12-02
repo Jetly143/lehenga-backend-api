@@ -118,13 +118,32 @@ using (var scope = app.Services.CreateScope())
         dbContext.Database.Migrate();
         logger.LogInformation("✅ Database migrations applied successfully.");
 
-        // Ensure email verification columns exist in users table
+        // Ensure email verification & booking staging columns exist
         try
         {
             dbContext.Database.ExecuteSqlRaw(@"
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS is_email_verified boolean DEFAULT false;
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token varchar(255);
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason varchar(500);
+
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rental_amount decimal(10,2) DEFAULT 0.00;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivery_address varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_phone varchar(30);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS bust_size decimal(5,2);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS waist_size decimal(5,2);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS skirt_length decimal(5,2);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS tailoring_notes varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rejection_reason varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS owner_approved_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS alteration_notes varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivery_agent_name varchar(150);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS dispatch_photo_url varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivered_photo_url varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivery_otp varchar(20);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS dispatched_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivered_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_confirmed_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_confirmation_note varchar(500);
             ");
         }
         catch (Exception ex)
@@ -151,6 +170,50 @@ using (var scope = app.Services.CreateScope())
             dbContext.Users.Add(adminUser);
             dbContext.SaveChanges();
             logger.LogInformation("👑 Default Admin seeded successfully: admin@lehengaverse.com");
+        }
+
+        // Ensure default Delivery Partner user exists for Logistics & Dispatch testing
+        if (!dbContext.Users.Any(u => u.Role == UserRole.DeliveryAgent))
+        {
+            var deliveryUser = new User
+            {
+                Name = "Vikram Rider (Delivery Partner)",
+                Email = "delivery@lehengaverse.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Delivery@123"),
+                Phone = "9899887766",
+                Role = UserRole.DeliveryAgent,
+                City = "Delhi",
+                IsVerified = true,
+                KycStatus = KycStatus.Verified,
+                IsEmailVerified = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            dbContext.Users.Add(deliveryUser);
+            dbContext.SaveChanges();
+            logger.LogInformation("🚚 Default Delivery Agent seeded: delivery@lehengaverse.com");
+        }
+
+        // Ensure default Master Tailor user exists
+        if (!dbContext.Users.Any(u => u.Role == UserRole.Tailor))
+        {
+            var tailorUser = new User
+            {
+                Name = "Master Ramesh (Tailor)",
+                Email = "tailor@lehengaverse.com",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Tailor@123"),
+                Phone = "9810987654",
+                Role = UserRole.Tailor,
+                City = "Delhi",
+                IsVerified = true,
+                KycStatus = KycStatus.Verified,
+                IsEmailVerified = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            };
+            dbContext.Users.Add(tailorUser);
+            dbContext.SaveChanges();
+            logger.LogInformation("✂️ Default Tailor seeded: tailor@lehengaverse.com");
         }
     }
     catch (Exception ex)

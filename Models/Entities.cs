@@ -249,7 +249,10 @@ public class Booking
 
     [Required]
     [Column("status")]
-    public string Status { get; set; } = BookingStatus.Pending;
+    public string Status { get; set; } = BookingStatus.PendingOwnerApproval;
+
+    [Column("rental_amount", TypeName = "decimal(10,2)")]
+    public decimal RentalAmount { get; set; } = 0.00m;
 
     [Column("security_deposit_amount", TypeName = "decimal(10,2)")]
     public decimal SecurityDepositAmount { get; set; } = 0.00m;
@@ -257,6 +260,67 @@ public class Booking
     [Required]
     [Column("total_amount", TypeName = "decimal(10,2)")]
     public decimal TotalAmount { get; set; }
+
+    [MaxLength(500)]
+    [Column("delivery_address")]
+    public string? DeliveryAddress { get; set; }
+
+    [MaxLength(30)]
+    [Column("customer_phone")]
+    public string? CustomerPhone { get; set; }
+
+    [Column("bust_size", TypeName = "decimal(5,2)")]
+    public decimal? BustSize { get; set; }
+
+    [Column("waist_size", TypeName = "decimal(5,2)")]
+    public decimal? WaistSize { get; set; }
+
+    [Column("skirt_length", TypeName = "decimal(5,2)")]
+    public decimal? SkirtLength { get; set; }
+
+    [MaxLength(500)]
+    [Column("tailoring_notes")]
+    public string? TailoringNotes { get; set; }
+
+    [MaxLength(500)]
+    [Column("rejection_reason")]
+    public string? RejectionReason { get; set; }
+
+    [Column("owner_approved_at")]
+    public DateTime? OwnerApprovedAt { get; set; }
+
+    [MaxLength(500)]
+    [Column("alteration_notes")]
+    public string? AlterationNotes { get; set; }
+
+    [MaxLength(150)]
+    [Column("delivery_agent_name")]
+    public string? DeliveryAgentName { get; set; }
+
+    [MaxLength(500)]
+    [Column("dispatch_photo_url")]
+    public string? DispatchPhotoUrl { get; set; }
+
+    [MaxLength(500)]
+    [Column("delivered_photo_url")]
+    public string? DeliveredPhotoUrl { get; set; }
+
+    [MaxLength(20)]
+    [Column("delivery_otp")]
+    public string? DeliveryOtp { get; set; }
+
+    [Column("dispatched_at")]
+    public DateTime? DispatchedAt { get; set; }
+
+    [Column("delivered_at")]
+    public DateTime? DeliveredAt { get; set; }
+
+    [Column("customer_confirmed_at")]
+    public DateTime? CustomerConfirmedAt { get; set; }
+
+    [MaxLength(500)]
+    [Column("customer_confirmation_note")]
+    public string? CustomerConfirmationNote { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

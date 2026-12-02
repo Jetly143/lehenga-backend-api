@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Rent_Lehenga_Project.Data;
@@ -17,52 +18,186 @@ public class BookingsController : ControllerBase
         _context = context;
     }
 
-    [HttpGet]
-    public async Task<IActionResult> GetBookings([FromQuery] long? userId, [FromQuery] string? status)
+    private long? GetCurrentUserId()
     {
-        var query = _context.Bookings
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                       ?? User.FindFirst("userId")?.Value;
+        if (string.IsNullOrEmpty(userIdClaim) || !long.TryParse(userIdClaim, out var userId))
+            return null;
+        return userId;
+    }
+
+    private static BookingResponseDto MapToResponse(Booking b)
+    {
+        var latestPayment = b.Payments?
+            .OrderByDescending(p => p.CreatedAt)
+            .FirstOrDefault();
+
+        var coverPhoto = b.Listing?.Photos?
+            .OrderByDescending(p => p.IsCover)
+            .Select(p => p.PhotoUrl)
+            .FirstOrDefault();
+
+        var rentalAmt = b.RentalAmount > 0
+            ? b.RentalAmount
+            : (b.TotalAmount > b.SecurityDepositAmount ? b.TotalAmount - b.SecurityDepositAmount : b.TotalAmount);
+
+        var owner = b.Listing?.Owner;
+        var sourceName = b.Listing?.SupplyType == SupplyType.AdminOwn
+            ? "LehengaVerse In-House"
+            : (!string.IsNullOrWhiteSpace(owner?.ShopName) ? owner.ShopName : (owner?.Name ?? "Partner Closet"));
+
+        return new BookingResponseDto
+        {
+            Id = b.Id,
+            OrderCode = $"LV-{1000 + b.Id}",
+            UserId = b.UserId,
+            CustomerName = b.User?.Name ?? "Customer",
+            CustomerEmail = b.User?.Email ?? "",
+            CustomerPhone = b.CustomerPhone ?? b.User?.Phone,
+            ListingId = b.ListingId,
+            ListingTitle = b.Listing?.Title ?? "Designer Lehenga",
+            LehengaTitle = b.Listing?.Title ?? "Designer Lehenga",
+            ListingPhoto = coverPhoto,
+            SupplyType = b.Listing?.SupplyType ?? SupplyType.P2PIndividual,
+            OwnerId = b.Listing?.OwnerId ?? 0,
+            OwnerName = owner?.Name ?? "Partner",
+            OwnerEmail = owner?.Email,
+            ShopName = owner?.ShopName,
+            SourceName = sourceName,
+            StartDate = b.StartDate,
+            EndDate = b.EndDate,
+            RentalAmount = rentalAmt,
+            SecurityDepositAmount = b.SecurityDepositAmount,
+            DepositAmount = b.SecurityDepositAmount,
+            TotalAmount = b.TotalAmount,
+            Status = b.Status,
+            DeliveryAddress = b.DeliveryAddress,
+            BustSize = b.BustSize,
+            WaistSize = b.WaistSize,
+            SkirtLength = b.SkirtLength,
+            TailoringNotes = b.TailoringNotes,
+            RejectionReason = b.RejectionReason,
+            OwnerApprovedAt = b.OwnerApprovedAt,
+            AlterationNotes = b.AlterationNotes,
+            DeliveryAgentName = b.DeliveryAgentName,
+            DispatchPhotoUrl = b.DispatchPhotoUrl,
+            DeliveredPhotoUrl = b.DeliveredPhotoUrl,
+            DeliveryOtp = b.DeliveryOtp,
+            DispatchedAt = b.DispatchedAt,
+            DeliveredAt = b.DeliveredAt,
+            CustomerConfirmedAt = b.CustomerConfirmedAt,
+            CustomerConfirmationNote = b.CustomerConfirmationNote,
+            PaymentStatus = latestPayment?.PaymentStatus ?? (b.Status == BookingStatus.PendingOwnerApproval || b.Status == BookingStatus.ApprovedAwaitingPayment || b.Status == BookingStatus.RejectedByOwner ? "UNPAID" : "SUCCESS"),
+            TransactionId = latestPayment?.TransactionId,
+            CreatedAt = b.CreatedAt,
+            UpdatedAt = b.UpdatedAt
+        };
+    }
+
+    private IQueryable<Booking> BuildDetailedQuery()
+    {
+        return _context.Bookings
             .Include(b => b.User)
             .Include(b => b.Listing)
+                .ThenInclude(l => l!.Owner)
+            .Include(b => b.Listing)
+                .ThenInclude(l => l!.Photos)
             .Include(b => b.Payments)
             .AsQueryable();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetBookings(
+        [FromQuery] long? userId,
+        [FromQuery] long? ownerId,
+        [FromQuery] string? status)
+    {
+        var query = BuildDetailedQuery();
+
+        var currentId = GetCurrentUserId();
+        if (currentId.HasValue)
+        {
+            var currentUser = await _context.Users.FindAsync(currentId.Value);
+            if (currentUser != null)
+            {
+                if (currentUser.Role == UserRole.Customer)
+                {
+                    query = query.Where(b => b.UserId == currentUser.Id);
+                }
+                else if (currentUser.Role == UserRole.IndividualOwner || currentUser.Role == UserRole.ShopOwner)
+                {
+                    query = query.Where(b => b.Listing != null && b.Listing.OwnerId == currentUser.Id);
+                }
+            }
+        }
 
         if (userId.HasValue)
             query = query.Where(b => b.UserId == userId.Value);
 
-        if (!string.IsNullOrEmpty(status))
+        if (ownerId.HasValue)
+            query = query.Where(b => b.Listing != null && b.Listing.OwnerId == ownerId.Value);
+
+        if (!string.IsNullOrEmpty(status) && status.ToUpper() != "ALL")
             query = query.Where(b => b.Status == status.ToUpper());
 
-        var bookings = await query.ToListAsync();
-        return Ok(bookings);
+        var bookings = await query
+            .OrderByDescending(b => b.CreatedAt)
+            .ToListAsync();
+
+        return Ok(bookings.Select(MapToResponse));
     }
 
     [HttpGet("{id}")]
     public async Task<IActionResult> GetBookingById(long id)
     {
-        var booking = await _context.Bookings
-            .Include(b => b.User)
-            .Include(b => b.Listing)
-            .Include(b => b.Payments)
-            .Include(b => b.LogisticsTasks)
-            .Include(b => b.TailorTasks)
+        var booking = await BuildDetailedQuery()
             .FirstOrDefaultAsync(b => b.Id == id);
 
         if (booking == null)
             return NotFound(new { message = "Booking not found." });
 
-        return Ok(booking);
+        return Ok(MapToResponse(booking));
     }
 
+    /// <summary>
+    /// Step 1: Customer sends Rental Booking Request (₹0 charged upfront -> PENDING_OWNER_APPROVAL)
+    /// </summary>
     [HttpPost]
     public async Task<IActionResult> CreateBooking([FromBody] CreateBookingDto dto)
     {
         var user = await _context.Users.FindAsync(dto.UserId);
         if (user == null)
-            return BadRequest(new { message = "User not found." });
+            return BadRequest(new { message = "Customer account not found." });
 
-        var listing = await _context.Listings.FindAsync(dto.ListingId);
+        var listing = await _context.Listings
+            .Include(l => l.Owner)
+            .Include(l => l.Photos)
+            .Include(l => l.Bookings)
+            .FirstOrDefaultAsync(l => l.Id == dto.ListingId);
         if (listing == null)
-            return BadRequest(new { message = "Listing not found." });
+            return BadRequest(new { message = "Lehenga listing not found." });
+
+        var activeStatuses = new[]
+        {
+            BookingStatus.Confirmed,
+            BookingStatus.Alteration,
+            BookingStatus.ReadyToShip,
+            BookingStatus.Dispatched,
+            BookingStatus.DeliveredPendingConfirm,
+            BookingStatus.Delivered
+        };
+        var activeCount = listing.Bookings.Count(b => activeStatuses.Contains(b.Status));
+        var totalStock = listing.StockQty > 0 ? listing.StockQty : 1;
+        if (activeCount >= totalStock)
+        {
+            return BadRequest(new { message = "This lehenga is already booked and currently out of stock. Only in-stock outfits can be booked." });
+        }
+
+        var dayCount = Math.Max(1, dto.EndDate.DayNumber - dto.StartDate.DayNumber);
+        var calculatedRental = dto.RentalAmount > 0 ? dto.RentalAmount : listing.PricePerDay * dayCount;
+        var deposit = dto.SecurityDepositAmount > 0 ? dto.SecurityDepositAmount : listing.SecurityDeposit;
+        var total = dto.TotalAmount > 0 ? dto.TotalAmount : (calculatedRental + deposit);
 
         var booking = new Booking
         {
@@ -70,9 +205,16 @@ public class BookingsController : ControllerBase
             ListingId = dto.ListingId,
             StartDate = dto.StartDate,
             EndDate = dto.EndDate,
-            SecurityDepositAmount = dto.SecurityDepositAmount,
-            TotalAmount = dto.TotalAmount,
-            Status = BookingStatus.Pending,
+            RentalAmount = calculatedRental,
+            SecurityDepositAmount = deposit,
+            TotalAmount = total,
+            DeliveryAddress = dto.DeliveryAddress,
+            CustomerPhone = dto.CustomerPhone ?? user.Phone,
+            BustSize = dto.BustSize,
+            WaistSize = dto.WaistSize,
+            SkirtLength = dto.SkirtLength,
+            TailoringNotes = dto.TailoringNotes,
+            Status = BookingStatus.PendingOwnerApproval,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
         };
@@ -80,13 +222,288 @@ public class BookingsController : ControllerBase
         _context.Bookings.Add(booking);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetBookingById), new { id = booking.Id }, booking);
+        // Notify Owner
+        _context.Notifications.Add(new Notification
+        {
+            UserId = listing.OwnerId,
+            Type = "BOOKING_REQUEST",
+            Message = $"New rental request from {user.Name} for {listing.Title} ({dto.StartDate:dd MMM} - {dto.EndDate:dd MMM}).",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+        await _context.SaveChangesAsync();
+
+        var created = await BuildDetailedQuery().FirstAsync(b => b.Id == booking.Id);
+        return CreatedAtAction(nameof(GetBookingById), new { id = booking.Id }, MapToResponse(created));
+    }
+
+    /// <summary>
+    /// Step 2A: Owner (P2P / B2B / Admin) approves booking request -> APPROVED_AWAITING_PAYMENT
+    /// </summary>
+    [HttpPut("{id}/owner-approve")]
+    public async Task<IActionResult> OwnerApprove(long id)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking request not found." });
+
+        var currentId = GetCurrentUserId();
+        if (currentId.HasValue)
+        {
+            var currentUser = await _context.Users.FindAsync(currentId.Value);
+            if (currentUser != null && currentUser.Role != UserRole.Admin && booking.Listing?.OwnerId != currentUser.Id)
+            {
+                return StatusCode(403, new { message = "Forbidden: Only the listing owner or platform admin can approve this booking." });
+            }
+        }
+
+        booking.Status = BookingStatus.ApprovedAwaitingPayment;
+        booking.OwnerApprovedAt = DateTime.UtcNow;
+        booking.RejectionReason = null;
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        _context.Notifications.Add(new Notification
+        {
+            UserId = booking.UserId,
+            Type = "BOOKING_APPROVED",
+            Message = $"Your request for {booking.Listing?.Title} is approved! Complete payment of ₹{booking.TotalAmount:N0} to lock your dates.",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _context.SaveChangesAsync();
+        return Ok(MapToResponse(booking));
+    }
+
+    /// <summary>
+    /// Step 2B: Owner rejects booking request with reason -> REJECTED_BY_OWNER (No payment was taken)
+    /// </summary>
+    [HttpPut("{id}/owner-reject")]
+    public async Task<IActionResult> OwnerReject(long id, [FromBody] OwnerRejectBookingDto? dto)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking request not found." });
+
+        var currentId = GetCurrentUserId();
+        if (currentId.HasValue)
+        {
+            var currentUser = await _context.Users.FindAsync(currentId.Value);
+            if (currentUser != null && currentUser.Role != UserRole.Admin && booking.Listing?.OwnerId != currentUser.Id)
+            {
+                return StatusCode(403, new { message = "Forbidden: Only the listing owner or platform admin can reject this booking." });
+            }
+        }
+
+        booking.Status = BookingStatus.RejectedByOwner;
+        booking.RejectionReason = string.IsNullOrWhiteSpace(dto?.Reason)
+            ? "Outfit unavailable for selected dates or fitting constraints"
+            : dto.Reason.Trim();
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        _context.Notifications.Add(new Notification
+        {
+            UserId = booking.UserId,
+            Type = "BOOKING_REJECTED",
+            Message = $"Booking request for {booking.Listing?.Title} was declined. Reason: {booking.RejectionReason}",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _context.SaveChangesAsync();
+        return Ok(MapToResponse(booking));
+    }
+
+    /// <summary>
+    /// Step 3: Customer completes Payment after Owner approval -> CONFIRMED
+    /// </summary>
+    [HttpPost("{id}/pay")]
+    public async Task<IActionResult> PayForBooking(long id, [FromBody] PayBookingDto? dto)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking not found." });
+
+        if (booking.Status != BookingStatus.ApprovedAwaitingPayment && booking.Status != BookingStatus.PendingOwnerApproval && booking.Status != BookingStatus.Pending)
+        {
+            return BadRequest(new { message = $"Booking is currently in '{booking.Status}' stage and cannot be paid again." });
+        }
+
+        if (booking.Status == BookingStatus.PendingOwnerApproval)
+        {
+            return BadRequest(new { message = "Owner approval is still pending. Payment unlocks once the P2P/B2B owner approves your request." });
+        }
+
+        var method = string.IsNullOrWhiteSpace(dto?.PaymentMethod) ? "UPI" : dto.PaymentMethod.Trim().ToUpper();
+        var txnId = string.IsNullOrWhiteSpace(dto?.TransactionId)
+            ? $"TXN_{method}_{Guid.NewGuid():N}".Substring(0, 20).ToUpper()
+            : dto.TransactionId.Trim();
+
+        var payment = new Payment
+        {
+            BookingId = booking.Id,
+            Amount = dto?.Amount ?? booking.TotalAmount,
+            PaymentStatus = PaymentStatus.Success,
+            TransactionId = txnId,
+            CreatedAt = DateTime.UtcNow
+        };
+
+        _context.Payments.Add(payment);
+        booking.Status = BookingStatus.Confirmed;
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        if (booking.Listing != null)
+        {
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.Listing.OwnerId,
+                Type = "PAYMENT_RECEIVED",
+                Message = $"Payment received ({txnId}) for {booking.Listing.Title}! Order is CONFIRMED. Please begin alteration & staging.",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        await _context.SaveChangesAsync();
+
+        var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);
+        return Ok(new
+        {
+            message = "Payment successful! Booking is now CONFIRMED and dates are locked.",
+            transactionId = txnId,
+            booking = MapToResponse(updated)
+        });
+    }
+
+    /// <summary>
+    /// Step 4 & 5: Staging Pipeline Updates (ALTERATION -> READY_TO_SHIP -> DISPATCHED -> DELIVERED_PENDING_CONFIRM -> RETURNED -> COMPLETED)
+    /// </summary>
+    [HttpPut("{id}/stage")]
+    public async Task<IActionResult> UpdateStage(long id, [FromBody] BookingStageUpdateDto dto)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking not found." });
+
+        var targetStage = (dto.Status ?? "").Trim().ToUpper();
+        if (string.IsNullOrEmpty(targetStage))
+            return BadRequest(new { message = "Target stage status is required." });
+
+        var currentId = GetCurrentUserId();
+        var currentUser = currentId.HasValue ? await _context.Users.FindAsync(currentId.Value) : null;
+
+        if (targetStage == BookingStatus.Alteration)
+        {
+            booking.Status = BookingStatus.Alteration;
+            booking.AlterationNotes = !string.IsNullOrWhiteSpace(dto.Notes)
+                ? dto.Notes.Trim()
+                : $"Custom fitting in progress (Bust {booking.BustSize ?? 36}\", Waist {booking.WaistSize ?? 30}\")";
+        }
+        else if (targetStage == BookingStatus.ReadyToShip)
+        {
+            booking.Status = BookingStatus.ReadyToShip;
+            if (!string.IsNullOrWhiteSpace(dto.Notes))
+                booking.AlterationNotes = dto.Notes.Trim();
+        }
+        else if (targetStage == BookingStatus.Dispatched)
+        {
+            booking.Status = BookingStatus.Dispatched;
+            booking.DispatchedAt = DateTime.UtcNow;
+            booking.DeliveryAgentName = !string.IsNullOrWhiteSpace(dto.AgentName)
+                ? dto.AgentName.Trim()
+                : (currentUser?.Name ?? "Vikram Rider (Delivery Partner)");
+            if (!string.IsNullOrWhiteSpace(dto.PhotoUrl))
+                booking.DispatchPhotoUrl = dto.PhotoUrl.Trim();
+        }
+        else if (targetStage == BookingStatus.DeliveredPendingConfirm)
+        {
+            booking.Status = BookingStatus.DeliveredPendingConfirm;
+            booking.DeliveredAt = DateTime.UtcNow;
+            booking.DeliveryAgentName = !string.IsNullOrWhiteSpace(dto.AgentName)
+                ? dto.AgentName.Trim()
+                : (booking.DeliveryAgentName ?? currentUser?.Name ?? "Vikram Rider (Delivery Partner)");
+            booking.DeliveredPhotoUrl = !string.IsNullOrWhiteSpace(dto.PhotoUrl)
+                ? dto.PhotoUrl.Trim()
+                : "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=600";
+            booking.DeliveryOtp = Random.Shared.Next(1000, 9999).ToString();
+
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId,
+                Type = "DELIVERY_HANDOVER_CONFIRM",
+                Message = $"Delivery partner has uploaded doorstep handover proof for {booking.Listing?.Title}. Please confirm receipt in My Rentals!",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+        else if (targetStage == BookingStatus.Returned)
+        {
+            booking.Status = BookingStatus.Returned;
+        }
+        else if (targetStage == BookingStatus.Completed)
+        {
+            booking.Status = BookingStatus.Completed;
+        }
+        else
+        {
+            booking.Status = targetStage;
+        }
+
+        booking.UpdatedAt = DateTime.UtcNow;
+        await _context.SaveChangesAsync();
+
+        var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);
+        return Ok(MapToResponse(updated));
+    }
+
+    /// <summary>
+    /// Step 6: Two-Way Confirmation — Customer confirms she received the delivered package -> DELIVERED
+    /// </summary>
+    [HttpPut("{id}/customer-confirm-delivery")]
+    public async Task<IActionResult> CustomerConfirmDelivery(long id, [FromBody] CustomerConfirmDeliveryDto? dto)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking not found." });
+
+        var currentId = GetCurrentUserId();
+        if (currentId.HasValue)
+        {
+            var currentUser = await _context.Users.FindAsync(currentId.Value);
+            if (currentUser != null && currentUser.Role != UserRole.Admin && booking.UserId != currentUser.Id)
+            {
+                return StatusCode(403, new { message = "Forbidden: Only the booking customer can confirm delivery receipt." });
+            }
+        }
+
+        booking.Status = BookingStatus.Delivered;
+        booking.CustomerConfirmedAt = DateTime.UtcNow;
+        booking.CustomerConfirmationNote = !string.IsNullOrWhiteSpace(dto?.Note)
+            ? dto.Note.Trim()
+            : "Package received in sealed LehengaVerse box & verified by bride.";
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        if (booking.Listing != null)
+        {
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.Listing.OwnerId,
+                Type = "DELIVERY_CONFIRMED_BY_CUSTOMER",
+                Message = $"{booking.User?.Name} confirmed delivery receipt for {booking.Listing.Title}!",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);
+        return Ok(MapToResponse(updated));
     }
 
     [HttpPatch("{id}/status")]
     public async Task<IActionResult> UpdateStatus(long id, [FromBody] UpdateBookingStatusDto dto)
     {
-        var booking = await _context.Bookings.FindAsync(id);
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
         if (booking == null)
             return NotFound(new { message = "Booking not found." });
 
@@ -94,6 +511,6 @@ public class BookingsController : ControllerBase
         booking.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
-        return Ok(booking);
+        return Ok(MapToResponse(booking));
     }
 }

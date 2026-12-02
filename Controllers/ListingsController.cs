@@ -30,6 +30,7 @@ public class ListingsController : ControllerBase
         var query = _context.Listings
             .Include(l => l.Owner)
             .Include(l => l.Photos)
+            .Include(l => l.Bookings)
             .AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(status))
@@ -76,6 +77,7 @@ public class ListingsController : ControllerBase
         var listings = await _context.Listings
             .Include(l => l.Owner)
             .Include(l => l.Photos)
+            .Include(l => l.Bookings)
             .Where(l => l.Status == ListingStatus.PendingVerification)
             .OrderByDescending(l => l.CreatedAt)
             .Select(l => MapToDto(l))
@@ -93,6 +95,7 @@ public class ListingsController : ControllerBase
         var listings = await _context.Listings
             .Include(l => l.Owner)
             .Include(l => l.Photos)
+            .Include(l => l.Bookings)
             .Where(l => l.OwnerId == ownerId)
             .OrderByDescending(l => l.CreatedAt)
             .Select(l => MapToDto(l))
@@ -110,6 +113,7 @@ public class ListingsController : ControllerBase
         var listing = await _context.Listings
             .Include(l => l.Owner)
             .Include(l => l.Photos)
+            .Include(l => l.Bookings)
             .FirstOrDefaultAsync(l => l.Id == id);
 
         if (listing == null)
@@ -272,9 +276,23 @@ public class ListingsController : ControllerBase
         return Ok(new { message = "Listing deleted successfully." });
     }
 
+    private static readonly HashSet<string> ActiveRentalStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        BookingStatus.Confirmed,
+        BookingStatus.Alteration,
+        BookingStatus.ReadyToShip,
+        BookingStatus.Dispatched,
+        BookingStatus.DeliveredPendingConfirm,
+        BookingStatus.Delivered
+    };
+
     // Helper to map entity to response DTO
     private static ListingResponseDto MapToDto(Listing l)
     {
+        var totalStock = l.StockQty > 0 ? l.StockQty : 1;
+        var activeCount = l.Bookings?.Count(b => ActiveRentalStatuses.Contains(b.Status)) ?? 0;
+        var available = Math.Max(0, totalStock - activeCount);
+
         return new ListingResponseDto
         {
             Id = l.Id,
@@ -296,7 +314,10 @@ public class ListingsController : ControllerBase
             PricePerDay = l.PricePerDay,
             SecurityDeposit = l.SecurityDeposit,
             OriginalPrice = l.OriginalPrice,
-            StockQty = l.StockQty,
+            StockQty = totalStock,
+            ActiveBookingsCount = activeCount,
+            AvailableStock = available,
+            IsOutOfStock = available <= 0,
             Status = l.Status,
             RejectionReason = l.RejectionReason,
             AdminNotes = l.AdminNotes,

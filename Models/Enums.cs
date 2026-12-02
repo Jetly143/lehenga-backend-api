@@ -38,9 +38,14 @@ public static class ListingStatus
 public static class BookingStatus
 {
     public const string Pending = "PENDING";
+    public const string PendingOwnerApproval = "PENDING_OWNER_APPROVAL";
+    public const string ApprovedAwaitingPayment = "APPROVED_AWAITING_PAYMENT";
+    public const string RejectedByOwner = "REJECTED_BY_OWNER";
     public const string Confirmed = "CONFIRMED";
     public const string Alteration = "ALTERATION";
     public const string ReadyToShip = "READY_TO_SHIP";
+    public const string Dispatched = "DISPATCHED";
+    public const string DeliveredPendingConfirm = "DELIVERED_PENDING_CONFIRM";
     public const string Delivered = "DELIVERED";
     public const string Returned = "RETURNED";
     public const string Cancelled = "CANCELLED";

@@ -107,3 +107,13 @@ public class RejectKycDto
 {
     public string? Reason { get; set; }
 }
+
+public class CreateStaffDto
+{
+    public string Name { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string? Phone { get; set; }
+    public string? City { get; set; }
+    public string Role { get; set; } = "DELIVERY_AGENT"; // DELIVERY_AGENT or TAILOR
+}

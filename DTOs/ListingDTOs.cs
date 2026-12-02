@@ -90,6 +90,9 @@ public class ListingResponseDto
     public decimal SecurityDeposit { get; set; }
     public decimal OriginalPrice { get; set; }
     public int StockQty { get; set; }
+    public int ActiveBookingsCount { get; set; }
+    public int AvailableStock { get; set; }
+    public bool IsOutOfStock { get; set; }
     public string Status { get; set; } = "PENDING_VERIFICATION";
 
     public string? RejectionReason { get; set; }

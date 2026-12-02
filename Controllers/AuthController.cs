@@ -570,8 +570,70 @@ public class AuthController : ControllerBase
             query = query.Where(u => u.KycStatus == kycStatus.ToUpper());
         }
 
-        var users = await query.ToListAsync();
+        var users = await query
+            .OrderByDescending(u => u.CreatedAt)
+            .ToListAsync();
         return Ok(users.Select(MapToUserResponse));
+    }
+
+    /// <summary>
+    /// Admin Creates Operational Staff Account (Delivery Partner / Rider OR Master Tailor)
+    /// </summary>
+    [HttpPost("admin/create-staff")]
+    public async Task<IActionResult> CreateStaffAccount([FromBody] CreateStaffDto dto)
+    {
+        var currentUserId = GetCurrentUserId();
+        if (!currentUserId.HasValue)
+        {
+            return Unauthorized(new { message = "Admin authentication required." });
+        }
+
+        var currentUser = await _context.Users.FindAsync(currentUserId.Value);
+        if (currentUser == null || currentUser.Role != UserRole.Admin)
+        {
+            return StatusCode(403, new { message = "Forbidden: Only platform administrators can create Delivery Partner or Tailor accounts." });
+        }
+
+        if (string.IsNullOrWhiteSpace(dto.Name) || string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Password))
+        {
+            return BadRequest(new { message = "Name, Email, and Password are required." });
+        }
+
+        var targetRole = (dto.Role ?? "").Trim().ToUpper();
+        if (targetRole != UserRole.DeliveryAgent && targetRole != UserRole.Tailor)
+        {
+            return BadRequest(new { message = "Invalid role. Only DELIVERY_AGENT or TAILOR accounts can be created here." });
+        }
+
+        var cleanEmail = dto.Email.Trim().ToLower();
+        if (await _context.Users.AnyAsync(u => u.Email == cleanEmail))
+        {
+            return BadRequest(new { message = "This email is already registered." });
+        }
+
+        var staff = new User
+        {
+            Name = dto.Name.Trim(),
+            Email = cleanEmail,
+            Phone = dto.Phone?.Trim(),
+            City = string.IsNullOrWhiteSpace(dto.City) ? "Delhi" : dto.City.Trim(),
+            PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+            Role = targetRole,
+            KycStatus = KycStatus.Verified,
+            IsVerified = true,
+            IsEmailVerified = true,
+            CreatedAt = DateTime.UtcNow,
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        _context.Users.Add(staff);
+        await _context.SaveChangesAsync();
+
+        return Ok(new
+        {
+            message = $"{(targetRole == UserRole.DeliveryAgent ? "Delivery Partner" : "Master Tailor")} login created for {staff.Name} ({staff.Email}).",
+            user = MapToUserResponse(staff)
+        });
     }
 
     /// <summary>
