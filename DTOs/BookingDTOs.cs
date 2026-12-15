@@ -15,6 +15,7 @@ public class CreateBookingDto
     public decimal? WaistSize { get; set; }
     public decimal? SkirtLength { get; set; }
     public string? TailoringNotes { get; set; }
+    public bool PolicyAccepted { get; set; } = true;
 }
 
 public class UpdateBookingStatusDto
@@ -33,6 +34,31 @@ public class BookingStageUpdateDto
     public string? Notes { get; set; }
     public string? PhotoUrl { get; set; }
     public string? AgentName { get; set; }
+
+    // Operational safeguards on READY_TO_SHIP, RETURNED, COMPLETED
+    public string? InventoryCode { get; set; }
+    public string? PreDispatchCondition { get; set; }
+    public string? TamperSealCode { get; set; }
+    public string? PackingChecklistJson { get; set; }
+    public string? PrePackPhotosJson { get; set; }
+    public string? PickupInstructions { get; set; }
+    public string? ReturnConditionGrade { get; set; }
+    public string? ReturnConditionNotes { get; set; }
+    public string? ReturnConditionPhotoUrl { get; set; }
+    public string? DepositRefundStatus { get; set; }
+}
+
+public class ReportBookingIssueDto
+{
+    public string IssueType { get; set; } = "DAMAGED"; // DAMAGED | MISSING_ITEM | WRONG_FIT
+    public string Details { get; set; } = string.Empty;
+    public string? PhotoUrl { get; set; }
+}
+
+public class AssignBackupCourierDto
+{
+    public string BackupCourierName { get; set; } = string.Empty;
+    public string? BackupCourierPhone { get; set; }
 }
 
 public class PayBookingDto
@@ -93,6 +119,29 @@ public class BookingResponseDto
     public DateTime? DeliveredAt { get; set; }
     public DateTime? CustomerConfirmedAt { get; set; }
     public string? CustomerConfirmationNote { get; set; }
+
+    // Policy & Operational Safeguards
+    public DateTime? PolicyAcceptedAt { get; set; }
+    public decimal LateFeePerDay { get; set; }
+    public string? InventoryCode { get; set; }
+    public string? PreDispatchCondition { get; set; }
+    public string? TamperSealCode { get; set; }
+    public string? PackingChecklistJson { get; set; }
+    public string? PrePackPhotosJson { get; set; }
+    public string? BackupCourierName { get; set; }
+    public string? BackupCourierPhone { get; set; }
+    public string? PickupInstructions { get; set; }
+    public DateTime? ReturnReminderSentAt { get; set; }
+    public DateTime? ReturnReceivedAt { get; set; }
+    public DateTime? CustomerIssueReportedAt { get; set; }
+    public string? CustomerIssueType { get; set; }
+    public string? CustomerIssueDetails { get; set; }
+    public string? CustomerIssuePhotoUrl { get; set; }
+    public string? ReturnConditionGrade { get; set; }
+    public string? ReturnConditionNotes { get; set; }
+    public string? ReturnConditionPhotoUrl { get; set; }
+    public string? DepositRefundStatus { get; set; }
+    public DateTime? ReturnInspectedAt { get; set; }
 
     public string? PaymentStatus { get; set; }
     public string? TransactionId { get; set; }

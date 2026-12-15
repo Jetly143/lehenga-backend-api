@@ -126,6 +126,9 @@ using (var scope = app.Services.CreateScope())
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verification_token varchar(255);
                 ALTER TABLE users ADD COLUMN IF NOT EXISTS rejection_reason varchar(500);
 
+                ALTER TABLE listings ADD COLUMN IF NOT EXISTS inventory_code varchar(50);
+                ALTER TABLE listings ADD COLUMN IF NOT EXISTS garment_condition varchar(250);
+
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rental_amount decimal(10,2) DEFAULT 0.00;
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivery_address varchar(500);
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_phone varchar(30);
@@ -144,6 +147,28 @@ using (var scope = app.Services.CreateScope())
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivered_at timestamp with time zone;
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_confirmed_at timestamp with time zone;
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_confirmation_note varchar(500);
+
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS policy_accepted_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS late_fee_per_day decimal(10,2) DEFAULT 500.00;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS inventory_code varchar(50);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pre_dispatch_condition varchar(250);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS tamper_seal_code varchar(80);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS packing_checklist_json text;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pre_pack_photos_json text;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS backup_courier_name varchar(150);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS backup_courier_phone varchar(30);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pickup_instructions varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_reminder_sent_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_received_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_issue_reported_at timestamp with time zone;
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_issue_type varchar(50);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_issue_details varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS customer_issue_photo_url varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_condition_grade varchar(50);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_condition_notes varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_condition_photo_url varchar(500);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS deposit_refund_status varchar(50);
+                ALTER TABLE bookings ADD COLUMN IF NOT EXISTS return_inspected_at timestamp with time zone;
             ");
         }
         catch (Exception ex)

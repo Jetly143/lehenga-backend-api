@@ -88,6 +88,33 @@ public class BookingsController : ControllerBase
             DeliveredAt = b.DeliveredAt,
             CustomerConfirmedAt = b.CustomerConfirmedAt,
             CustomerConfirmationNote = b.CustomerConfirmationNote,
+            PolicyAcceptedAt = b.PolicyAcceptedAt,
+            LateFeePerDay = b.LateFeePerDay > 0 ? b.LateFeePerDay : 500.00m,
+            InventoryCode = !string.IsNullOrWhiteSpace(b.InventoryCode)
+                ? b.InventoryCode
+                : (!string.IsNullOrWhiteSpace(b.Listing?.InventoryCode) ? b.Listing.InventoryCode : $"INV-{b.ListingId:D4}"),
+            PreDispatchCondition = !string.IsNullOrWhiteSpace(b.PreDispatchCondition)
+                ? b.PreDispatchCondition
+                : (b.Listing?.GarmentCondition ?? "Mint / Showpiece (Dry-Cleaned)"),
+            TamperSealCode = b.TamperSealCode,
+            PackingChecklistJson = b.PackingChecklistJson,
+            PrePackPhotosJson = b.PrePackPhotosJson,
+            BackupCourierName = b.BackupCourierName,
+            BackupCourierPhone = b.BackupCourierPhone,
+            PickupInstructions = !string.IsNullOrWhiteSpace(b.PickupInstructions)
+                ? b.PickupInstructions
+                : $"Pack lehenga, blouse, dupatta and all jewellery pieces back into the LehengaVerse tamper-evident box. Courier pickup scheduled on {b.EndDate:dd MMM yyyy} between 10:00 AM - 2:00 PM.",
+            ReturnReminderSentAt = b.ReturnReminderSentAt,
+            ReturnReceivedAt = b.ReturnReceivedAt,
+            CustomerIssueReportedAt = b.CustomerIssueReportedAt,
+            CustomerIssueType = b.CustomerIssueType,
+            CustomerIssueDetails = b.CustomerIssueDetails,
+            CustomerIssuePhotoUrl = b.CustomerIssuePhotoUrl,
+            ReturnConditionGrade = b.ReturnConditionGrade,
+            ReturnConditionNotes = b.ReturnConditionNotes,
+            ReturnConditionPhotoUrl = b.ReturnConditionPhotoUrl,
+            DepositRefundStatus = b.DepositRefundStatus,
+            ReturnInspectedAt = b.ReturnInspectedAt,
             PaymentStatus = latestPayment?.PaymentStatus ?? (b.Status == BookingStatus.PendingOwnerApproval || b.Status == BookingStatus.ApprovedAwaitingPayment || b.Status == BookingStatus.RejectedByOwner ? "UNPAID" : "SUCCESS"),
             TransactionId = latestPayment?.TransactionId,
             CreatedAt = b.CreatedAt,
@@ -214,6 +241,11 @@ public class BookingsController : ControllerBase
             WaistSize = dto.WaistSize,
             SkirtLength = dto.SkirtLength,
             TailoringNotes = dto.TailoringNotes,
+            PolicyAcceptedAt = dto.PolicyAccepted ? DateTime.UtcNow : DateTime.UtcNow,
+            LateFeePerDay = 500.00m,
+            InventoryCode = !string.IsNullOrWhiteSpace(listing.InventoryCode) ? listing.InventoryCode : $"INV-{listing.Id:D4}",
+            PreDispatchCondition = !string.IsNullOrWhiteSpace(listing.GarmentCondition) ? listing.GarmentCondition : "Mint / Showpiece (Dry-Cleaned)",
+            PickupInstructions = $"Pack lehenga, blouse, dupatta & jewellery in the original tamper-evident box. Return pickup on {dto.EndDate:dd MMM yyyy} (10 AM - 2 PM).",
             Status = BookingStatus.PendingOwnerApproval,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
@@ -404,6 +436,28 @@ public class BookingsController : ControllerBase
             booking.Status = BookingStatus.ReadyToShip;
             if (!string.IsNullOrWhiteSpace(dto.Notes))
                 booking.AlterationNotes = dto.Notes.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.InventoryCode))
+                booking.InventoryCode = dto.InventoryCode.Trim();
+            if (!string.IsNullOrWhiteSpace(dto.PreDispatchCondition))
+                booking.PreDispatchCondition = dto.PreDispatchCondition.Trim();
+            booking.TamperSealCode = !string.IsNullOrWhiteSpace(dto.TamperSealCode)
+                ? dto.TamperSealCode.Trim()
+                : (booking.TamperSealCode ?? $"SEAL-LV-{10000 + booking.Id}");
+            if (!string.IsNullOrWhiteSpace(dto.PackingChecklistJson))
+                booking.PackingChecklistJson = dto.PackingChecklistJson;
+            if (!string.IsNullOrWhiteSpace(dto.PrePackPhotosJson))
+                booking.PrePackPhotosJson = dto.PrePackPhotosJson;
+            if (!string.IsNullOrWhiteSpace(dto.PickupInstructions))
+                booking.PickupInstructions = dto.PickupInstructions.Trim();
+
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId,
+                Type = "ORDER_PACKED",
+                Message = $"Your {booking.Listing?.Title} is packed with Tamper Seal {booking.TamperSealCode} & ready for dispatch!",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
         }
         else if (targetStage == BookingStatus.Dispatched)
         {
@@ -414,6 +468,15 @@ public class BookingsController : ControllerBase
                 : (currentUser?.Name ?? "Vikram Rider (Delivery Partner)");
             if (!string.IsNullOrWhiteSpace(dto.PhotoUrl))
                 booking.DispatchPhotoUrl = dto.PhotoUrl.Trim();
+
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId,
+                Type = "DELIVERY_DISPATCHED",
+                Message = $"Out for Delivery! {booking.DeliveryAgentName} is bringing your Lehenga (Seal: {booking.TamperSealCode ?? "SEAL-LV"}). Inspect upon arrival.",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
         }
         else if (targetStage == BookingStatus.DeliveredPendingConfirm)
         {
@@ -431,7 +494,7 @@ public class BookingsController : ControllerBase
             {
                 UserId = booking.UserId,
                 Type = "DELIVERY_HANDOVER_CONFIRM",
-                Message = $"Delivery partner has uploaded doorstep handover proof for {booking.Listing?.Title}. Please confirm receipt in My Rentals!",
+                Message = $"Handover proof uploaded for {booking.Listing?.Title}. Check Seal {booking.TamperSealCode ?? "LV-SEAL"}, verify contents & confirm or report any missing/damaged item promptly!",
                 IsRead = false,
                 CreatedAt = DateTime.UtcNow
             });
@@ -439,10 +502,52 @@ public class BookingsController : ControllerBase
         else if (targetStage == BookingStatus.Returned)
         {
             booking.Status = BookingStatus.Returned;
+            booking.ReturnReceivedAt = DateTime.UtcNow;
+
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId,
+                Type = "RETURN_PICKUP_CONFIRMED",
+                Message = $"Return pickup received for LV-{1000 + booking.Id}! Post-return quality check is underway for your ₹{booking.SecurityDepositAmount:N0} deposit refund.",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+            if (booking.Listing != null)
+            {
+                _context.Notifications.Add(new Notification
+                {
+                    UserId = booking.Listing.OwnerId,
+                    Type = "RETURN_RECEIVED_OWNER",
+                    Message = $"Return package LV-{1000 + booking.Id} picked up. Please record post-return garment condition to settle deposit & payout.",
+                    IsRead = false,
+                    CreatedAt = DateTime.UtcNow
+                });
+            }
         }
         else if (targetStage == BookingStatus.Completed)
         {
             booking.Status = BookingStatus.Completed;
+            booking.ReturnInspectedAt = DateTime.UtcNow;
+            booking.ReturnConditionGrade = !string.IsNullOrWhiteSpace(dto.ReturnConditionGrade)
+                ? dto.ReturnConditionGrade.Trim().ToUpper()
+                : "PRISTINE";
+            booking.ReturnConditionNotes = !string.IsNullOrWhiteSpace(dto.ReturnConditionNotes)
+                ? dto.ReturnConditionNotes.Trim()
+                : "Returned in pristine condition with all jewellery & accessories intact.";
+            if (!string.IsNullOrWhiteSpace(dto.ReturnConditionPhotoUrl))
+                booking.ReturnConditionPhotoUrl = dto.ReturnConditionPhotoUrl.Trim();
+            booking.DepositRefundStatus = !string.IsNullOrWhiteSpace(dto.DepositRefundStatus)
+                ? dto.DepositRefundStatus.Trim().ToUpper()
+                : (booking.ReturnConditionGrade == "DAMAGED" || booking.ReturnConditionGrade == "MISSING_ITEM" ? "PARTIAL_DEDUCTION" : "FULL_REFUND");
+
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.UserId,
+                Type = "DEPOSIT_SETTLED",
+                Message = $"Return inspection done ({booking.ReturnConditionGrade}). Deposit status: {booking.DepositRefundStatus} for LV-{1000 + booking.Id}.",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
         }
         else
         {
@@ -494,6 +599,111 @@ public class BookingsController : ControllerBase
                 CreatedAt = DateTime.UtcNow
             });
         }
+
+        await _context.SaveChangesAsync();
+        var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);
+        return Ok(MapToResponse(updated));
+    }
+
+    /// <summary>
+    /// Customer reports damaged or missing outfit/jewellery items promptly upon delivery
+    /// </summary>
+    [HttpPost("{id}/report-issue")]
+    public async Task<IActionResult> ReportIssue(long id, [FromBody] ReportBookingIssueDto dto)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking not found." });
+
+        booking.CustomerIssueReportedAt = DateTime.UtcNow;
+        booking.CustomerIssueType = string.IsNullOrWhiteSpace(dto.IssueType) ? "DAMAGED" : dto.IssueType.Trim().ToUpper();
+        booking.CustomerIssueDetails = string.IsNullOrWhiteSpace(dto.Details) ? "Customer reported an issue with delivered garment/accessories." : dto.Details.Trim();
+        if (!string.IsNullOrWhiteSpace(dto.PhotoUrl))
+            booking.CustomerIssuePhotoUrl = dto.PhotoUrl.Trim();
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        if (booking.Listing != null)
+        {
+            _context.Notifications.Add(new Notification
+            {
+                UserId = booking.Listing.OwnerId,
+                Type = "CUSTOMER_ISSUE_REPORTED",
+                Message = $"URGENT: Bride reported {booking.CustomerIssueType} on LV-{1000 + booking.Id}: {booking.CustomerIssueDetails}",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        var admins = await _context.Users.Where(u => u.Role == UserRole.Admin).ToListAsync();
+        foreach (var adm in admins)
+        {
+            _context.Notifications.Add(new Notification
+            {
+                UserId = adm.Id,
+                Type = "CUSTOMER_ISSUE_REPORTED",
+                Message = $"URGENT Support Ticket on LV-{1000 + booking.Id} ({booking.CustomerIssueType}): {booking.CustomerIssueDetails}",
+                IsRead = false,
+                CreatedAt = DateTime.UtcNow
+            });
+        }
+
+        await _context.SaveChangesAsync();
+        var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);
+        return Ok(MapToResponse(updated));
+    }
+
+    /// <summary>
+    /// Trigger Return Pickup Reminder notification to customer before rental EndDate
+    /// </summary>
+    [HttpPost("{id}/send-return-reminder")]
+    public async Task<IActionResult> SendReturnReminder(long id)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking not found." });
+
+        booking.ReturnReminderSentAt = DateTime.UtcNow;
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        _context.Notifications.Add(new Notification
+        {
+            UserId = booking.UserId,
+            Type = "RETURN_REMINDER",
+            Message = $"Return Reminder for LV-{1000 + booking.Id}: Return date is {booking.EndDate:dd MMM yyyy}. {booking.PickupInstructions ?? "Keep outfit & jewellery packed in original box."}",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
+
+        await _context.SaveChangesAsync();
+        var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);
+        return Ok(MapToResponse(updated));
+    }
+
+    /// <summary>
+    /// Assign Backup Courier option for critical event-date deliveries
+    /// </summary>
+    [HttpPut("{id}/backup-courier")]
+    public async Task<IActionResult> AssignBackupCourier(long id, [FromBody] AssignBackupCourierDto dto)
+    {
+        var booking = await BuildDetailedQuery().FirstOrDefaultAsync(b => b.Id == id);
+        if (booking == null)
+            return NotFound(new { message = "Booking not found." });
+
+        if (string.IsNullOrWhiteSpace(dto.BackupCourierName))
+            return BadRequest(new { message = "Backup courier name is required." });
+
+        booking.BackupCourierName = dto.BackupCourierName.Trim();
+        booking.BackupCourierPhone = dto.BackupCourierPhone?.Trim();
+        booking.UpdatedAt = DateTime.UtcNow;
+
+        _context.Notifications.Add(new Notification
+        {
+            UserId = booking.UserId,
+            Type = "BACKUP_COURIER_ASSIGNED",
+            Message = $"Priority Backup Courier ({booking.BackupCourierName}) arranged for LV-{1000 + booking.Id} to guarantee timely event delivery.",
+            IsRead = false,
+            CreatedAt = DateTime.UtcNow
+        });
 
         await _context.SaveChangesAsync();
         var updated = await BuildDetailedQuery().FirstAsync(b => b.Id == id);

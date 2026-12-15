@@ -168,6 +168,8 @@ public class ListingsController : ControllerBase
             SecurityDeposit = dto.SecurityDeposit > 0 ? dto.SecurityDeposit : dto.PricePerDay * 2.5m,
             OriginalPrice = dto.OriginalPrice,
             StockQty = dto.StockQty > 0 ? dto.StockQty : 1,
+            InventoryCode = string.IsNullOrWhiteSpace(dto.InventoryCode) ? null : dto.InventoryCode.Trim(),
+            GarmentCondition = string.IsNullOrWhiteSpace(dto.GarmentCondition) ? "Mint / Showpiece (Dry-Cleaned)" : dto.GarmentCondition.Trim(),
             Status = initialStatus,
             VerifiedAt = (initialStatus == ListingStatus.Active) ? DateTime.UtcNow : null,
             CreatedAt = DateTime.UtcNow,
@@ -176,6 +178,12 @@ public class ListingsController : ControllerBase
 
         _context.Listings.Add(listing);
         await _context.SaveChangesAsync();
+
+        if (string.IsNullOrWhiteSpace(listing.InventoryCode))
+        {
+            listing.InventoryCode = $"INV-{listing.Id:D4}";
+            await _context.SaveChangesAsync();
+        }
 
         // Save Photos
         if (dto.Photos != null && dto.Photos.Any())
@@ -315,6 +323,8 @@ public class ListingsController : ControllerBase
             SecurityDeposit = l.SecurityDeposit,
             OriginalPrice = l.OriginalPrice,
             StockQty = totalStock,
+            InventoryCode = !string.IsNullOrWhiteSpace(l.InventoryCode) ? l.InventoryCode : $"INV-{l.Id:D4}",
+            GarmentCondition = !string.IsNullOrWhiteSpace(l.GarmentCondition) ? l.GarmentCondition : "Mint / Showpiece (Dry-Cleaned)",
             ActiveBookingsCount = activeCount,
             AvailableStock = available,
             IsOutOfStock = available <= 0,

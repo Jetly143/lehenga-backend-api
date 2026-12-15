@@ -158,6 +158,14 @@ public class Listing
     [Column("stock_qty")]
     public int StockQty { get; set; } = 1;
 
+    [MaxLength(50)]
+    [Column("inventory_code")]
+    public string? InventoryCode { get; set; }
+
+    [MaxLength(250)]
+    [Column("garment_condition")]
+    public string? GarmentCondition { get; set; }
+
     [Required]
     [Column("status")]
     public string Status { get; set; } = ListingStatus.PendingVerification;
@@ -321,6 +329,83 @@ public class Booking
     [MaxLength(500)]
     [Column("customer_confirmation_note")]
     public string? CustomerConfirmationNote { get; set; }
+
+    // Policy & Operational Safeguards
+    [Column("policy_accepted_at")]
+    public DateTime? PolicyAcceptedAt { get; set; }
+
+    [Column("late_fee_per_day", TypeName = "decimal(10,2)")]
+    public decimal LateFeePerDay { get; set; } = 500.00m;
+
+    [MaxLength(50)]
+    [Column("inventory_code")]
+    public string? InventoryCode { get; set; }
+
+    [MaxLength(250)]
+    [Column("pre_dispatch_condition")]
+    public string? PreDispatchCondition { get; set; }
+
+    [MaxLength(80)]
+    [Column("tamper_seal_code")]
+    public string? TamperSealCode { get; set; }
+
+    [Column("packing_checklist_json")]
+    public string? PackingChecklistJson { get; set; }
+
+    [Column("pre_pack_photos_json")]
+    public string? PrePackPhotosJson { get; set; }
+
+    [MaxLength(150)]
+    [Column("backup_courier_name")]
+    public string? BackupCourierName { get; set; }
+
+    [MaxLength(30)]
+    [Column("backup_courier_phone")]
+    public string? BackupCourierPhone { get; set; }
+
+    [MaxLength(500)]
+    [Column("pickup_instructions")]
+    public string? PickupInstructions { get; set; }
+
+    [Column("return_reminder_sent_at")]
+    public DateTime? ReturnReminderSentAt { get; set; }
+
+    [Column("return_received_at")]
+    public DateTime? ReturnReceivedAt { get; set; }
+
+    [Column("customer_issue_reported_at")]
+    public DateTime? CustomerIssueReportedAt { get; set; }
+
+    [MaxLength(50)]
+    [Column("customer_issue_type")]
+    public string? CustomerIssueType { get; set; }
+
+    [MaxLength(500)]
+    [Column("customer_issue_details")]
+    public string? CustomerIssueDetails { get; set; }
+
+    [MaxLength(500)]
+    [Column("customer_issue_photo_url")]
+    public string? CustomerIssuePhotoUrl { get; set; }
+
+    [MaxLength(50)]
+    [Column("return_condition_grade")]
+    public string? ReturnConditionGrade { get; set; }
+
+    [MaxLength(500)]
+    [Column("return_condition_notes")]
+    public string? ReturnConditionNotes { get; set; }
+
+    [MaxLength(500)]
+    [Column("return_condition_photo_url")]
+    public string? ReturnConditionPhotoUrl { get; set; }
+
+    [MaxLength(50)]
+    [Column("deposit_refund_status")]
+    public string? DepositRefundStatus { get; set; }
+
+    [Column("return_inspected_at")]
+    public DateTime? ReturnInspectedAt { get; set; }
 
     [Column("created_at")]
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
