@@ -283,9 +283,10 @@ public class BookingsController : ControllerBase
         if (currentId.HasValue)
         {
             var currentUser = await _context.Users.FindAsync(currentId.Value);
-            if (currentUser != null && currentUser.Role != UserRole.Admin && booking.Listing?.OwnerId != currentUser.Id)
+            var isAdminAllowed = currentUser?.Role == UserRole.Admin && booking.Listing?.SupplyType == SupplyType.AdminOwn;
+            if (currentUser != null && booking.Listing?.OwnerId != currentUser.Id && !isAdminAllowed)
             {
-                return StatusCode(403, new { message = "Forbidden: Only the listing owner or platform admin can approve this booking." });
+                return StatusCode(403, new { message = "Forbidden: Only the P2P/B2B listing owner can approve this booking request." });
             }
         }
 
@@ -321,9 +322,10 @@ public class BookingsController : ControllerBase
         if (currentId.HasValue)
         {
             var currentUser = await _context.Users.FindAsync(currentId.Value);
-            if (currentUser != null && currentUser.Role != UserRole.Admin && booking.Listing?.OwnerId != currentUser.Id)
+            var isAdminAllowed = currentUser?.Role == UserRole.Admin && booking.Listing?.SupplyType == SupplyType.AdminOwn;
+            if (currentUser != null && booking.Listing?.OwnerId != currentUser.Id && !isAdminAllowed)
             {
-                return StatusCode(403, new { message = "Forbidden: Only the listing owner or platform admin can reject this booking." });
+                return StatusCode(403, new { message = "Forbidden: Only the P2P/B2B listing owner can decline this booking request." });
             }
         }
 
