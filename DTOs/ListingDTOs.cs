@@ -41,6 +41,8 @@ public class CreateListingDto
 
     public string? GarmentCondition { get; set; }
 
+    public string? IncludedItemsJson { get; set; }
+
     public List<ListingPhotoDto> Photos { get; set; } = new List<ListingPhotoDto>();
 }
 
@@ -96,6 +98,7 @@ public class ListingResponseDto
     public int StockQty { get; set; }
     public string InventoryCode { get; set; } = string.Empty;
     public string GarmentCondition { get; set; } = "Mint / Showpiece";
+    public string? IncludedItemsJson { get; set; }
     public int ActiveBookingsCount { get; set; }
     public int AvailableStock { get; set; }
     public bool IsOutOfStock { get; set; }

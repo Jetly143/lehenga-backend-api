@@ -166,6 +166,9 @@ public class Listing
     [Column("garment_condition")]
     public string? GarmentCondition { get; set; }
 
+    [Column("included_items_json")]
+    public string? IncludedItemsJson { get; set; }
+
     [Required]
     [Column("status")]
     public string Status { get; set; } = ListingStatus.PendingVerification;

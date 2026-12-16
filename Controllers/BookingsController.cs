@@ -97,6 +97,7 @@ public class BookingsController : ControllerBase
                 ? b.PreDispatchCondition
                 : (b.Listing?.GarmentCondition ?? "Mint / Showpiece (Dry-Cleaned)"),
             TamperSealCode = b.TamperSealCode,
+            ListingIncludedItemsJson = b.Listing?.IncludedItemsJson,
             PackingChecklistJson = b.PackingChecklistJson,
             PrePackPhotosJson = b.PrePackPhotosJson,
             BackupCourierName = b.BackupCourierName,

@@ -128,6 +128,7 @@ using (var scope = app.Services.CreateScope())
 
                 ALTER TABLE listings ADD COLUMN IF NOT EXISTS inventory_code varchar(50);
                 ALTER TABLE listings ADD COLUMN IF NOT EXISTS garment_condition varchar(250);
+                ALTER TABLE listings ADD COLUMN IF NOT EXISTS included_items_json text;
 
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS rental_amount decimal(10,2) DEFAULT 0.00;
                 ALTER TABLE bookings ADD COLUMN IF NOT EXISTS delivery_address varchar(500);

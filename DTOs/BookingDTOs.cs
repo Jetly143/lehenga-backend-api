@@ -39,6 +39,7 @@ public class BookingStageUpdateDto
     public string? InventoryCode { get; set; }
     public string? PreDispatchCondition { get; set; }
     public string? TamperSealCode { get; set; }
+    public string? ListingIncludedItemsJson { get; set; }
     public string? PackingChecklistJson { get; set; }
     public string? PrePackPhotosJson { get; set; }
     public string? PickupInstructions { get; set; }
@@ -126,6 +127,7 @@ public class BookingResponseDto
     public string? InventoryCode { get; set; }
     public string? PreDispatchCondition { get; set; }
     public string? TamperSealCode { get; set; }
+    public string? ListingIncludedItemsJson { get; set; }
     public string? PackingChecklistJson { get; set; }
     public string? PrePackPhotosJson { get; set; }
     public string? BackupCourierName { get; set; }
