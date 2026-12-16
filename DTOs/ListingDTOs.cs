@@ -110,5 +110,15 @@ public class ListingResponseDto
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
 
+    public List<BookedDateSlotDto> BookedDates { get; set; } = new List<BookedDateSlotDto>();
     public List<ListingPhotoDto> Photos { get; set; } = new List<ListingPhotoDto>();
+}
+
+public class BookedDateSlotDto
+{
+    public long BookingId { get; set; }
+    public string OrderCode { get; set; } = string.Empty;
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public string Status { get; set; } = string.Empty;
 }

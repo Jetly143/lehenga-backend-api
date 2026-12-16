@@ -215,11 +215,17 @@ public class BookingsController : ControllerBase
             BookingStatus.DeliveredPendingConfirm,
             BookingStatus.Delivered
         };
-        var activeCount = listing.Bookings.Count(b => activeStatuses.Contains(b.Status));
+        var overlappingBookings = listing.Bookings
+            .Where(b => activeStatuses.Contains(b.Status) && b.StartDate <= dto.EndDate && b.EndDate >= dto.StartDate)
+            .ToList();
         var totalStock = listing.StockQty > 0 ? listing.StockQty : 1;
-        if (activeCount >= totalStock)
+        if (overlappingBookings.Count >= totalStock)
         {
-            return BadRequest(new { message = "This lehenga is already booked and currently out of stock. Only in-stock outfits can be booked." });
+            var conflict = overlappingBookings.First();
+            return BadRequest(new
+            {
+                message = $"This lehenga is already booked from {conflict.StartDate:dd MMM yyyy} to {conflict.EndDate:dd MMM yyyy}. Please choose free dates from the availability calendar."
+            });
         }
 
         var dayCount = Math.Max(1, dto.EndDate.DayNumber - dto.StartDate.DayNumber);

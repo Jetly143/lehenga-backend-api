@@ -295,12 +295,36 @@ public class ListingsController : ControllerBase
         BookingStatus.Delivered
     };
 
+    private static readonly HashSet<string> CalendarBlockedStatuses = new(StringComparer.OrdinalIgnoreCase)
+    {
+        BookingStatus.PendingOwnerApproval,
+        BookingStatus.ApprovedAwaitingPayment,
+        BookingStatus.Confirmed,
+        BookingStatus.Alteration,
+        BookingStatus.ReadyToShip,
+        BookingStatus.Dispatched,
+        BookingStatus.DeliveredPendingConfirm,
+        BookingStatus.Delivered
+    };
+
     // Helper to map entity to response DTO
     private static ListingResponseDto MapToDto(Listing l)
     {
         var totalStock = l.StockQty > 0 ? l.StockQty : 1;
         var activeCount = l.Bookings?.Count(b => ActiveRentalStatuses.Contains(b.Status)) ?? 0;
         var available = Math.Max(0, totalStock - activeCount);
+        var bookedSlots = l.Bookings?
+            .Where(b => CalendarBlockedStatuses.Contains(b.Status))
+            .OrderBy(b => b.StartDate)
+            .Select(b => new BookedDateSlotDto
+            {
+                BookingId = b.Id,
+                OrderCode = $"LV-{1000 + b.Id}",
+                StartDate = b.StartDate,
+                EndDate = b.EndDate,
+                Status = b.Status
+            })
+            .ToList() ?? new List<BookedDateSlotDto>();
 
         return new ListingResponseDto
         {
@@ -336,6 +360,7 @@ public class ListingsController : ControllerBase
             VerifiedAt = l.VerifiedAt,
             CreatedAt = l.CreatedAt,
             UpdatedAt = l.UpdatedAt,
+            BookedDates = bookedSlots,
             Photos = l.Photos.Select(p => new ListingPhotoDto
             {
                 PhotoUrl = p.PhotoUrl,
