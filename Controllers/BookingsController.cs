@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Rent_Lehenga_Project.Data;
@@ -25,6 +26,47 @@ public class BookingsController : ControllerBase
         if (string.IsNullOrEmpty(userIdClaim) || !long.TryParse(userIdClaim, out var userId))
             return null;
         return userId;
+    }
+
+    private static readonly JsonSerializerOptions CaseInsensitiveJson = new() { PropertyNameCaseInsensitive = true };
+
+    private static List<string> ParseListingIncludedItems(string? json, string? title)
+    {
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<string>>(json, CaseInsensitiveJson);
+                if (parsed != null && parsed.Count > 0)
+                    return parsed.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            }
+            catch { }
+        }
+        var lower = (title ?? "").ToLower();
+        var list = new List<string> { "Main Lehenga Skirt", "Embroidered Blouse / Choli", "Primary Bridal Dupatta" };
+        if (lower.Contains("double dupatta") || lower.Contains("veil")) list.Add("Second Veil / Odhani");
+        if (lower.Contains("jewellery") || lower.Contains("potli")) list.Add("Latkan / Jewellery / Potli Pouch");
+        return list;
+    }
+
+    private static List<PackingChecklistItemDto> ParseChecklist(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new();
+        try
+        {
+            return JsonSerializer.Deserialize<List<PackingChecklistItemDto>>(json, CaseInsensitiveJson) ?? new();
+        }
+        catch { return new(); }
+    }
+
+    private static List<PrePackPhotoDto> ParsePrePackPhotos(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new();
+        try
+        {
+            return JsonSerializer.Deserialize<List<PrePackPhotoDto>>(json, CaseInsensitiveJson) ?? new();
+        }
+        catch { return new(); }
     }
 
     private static BookingResponseDto MapToResponse(Booking b)
@@ -98,8 +140,11 @@ public class BookingsController : ControllerBase
                 : (b.Listing?.GarmentCondition ?? "Mint / Showpiece (Dry-Cleaned)"),
             TamperSealCode = b.TamperSealCode,
             ListingIncludedItemsJson = b.Listing?.IncludedItemsJson,
+            ListingIncludedItems = ParseListingIncludedItems(b.Listing?.IncludedItemsJson, b.Listing?.Title),
             PackingChecklistJson = b.PackingChecklistJson,
+            PackingChecklist = ParseChecklist(b.PackingChecklistJson),
             PrePackPhotosJson = b.PrePackPhotosJson,
+            PrePackPhotos = ParsePrePackPhotos(b.PrePackPhotosJson),
             BackupCourierName = b.BackupCourierName,
             BackupCourierPhone = b.BackupCourierPhone,
             PickupInstructions = !string.IsNullOrWhiteSpace(b.PickupInstructions)
@@ -454,8 +499,13 @@ public class BookingsController : ControllerBase
                 : (booking.TamperSealCode ?? $"SEAL-LV-{10000 + booking.Id}");
             if (!string.IsNullOrWhiteSpace(dto.PackingChecklistJson))
                 booking.PackingChecklistJson = dto.PackingChecklistJson;
+            else if (dto.PackingChecklist != null && dto.PackingChecklist.Any())
+                booking.PackingChecklistJson = JsonSerializer.Serialize(dto.PackingChecklist);
+
             if (!string.IsNullOrWhiteSpace(dto.PrePackPhotosJson))
                 booking.PrePackPhotosJson = dto.PrePackPhotosJson;
+            else if (dto.PrePackPhotos != null && dto.PrePackPhotos.Any())
+                booking.PrePackPhotosJson = JsonSerializer.Serialize(dto.PrePackPhotos);
             if (!string.IsNullOrWhiteSpace(dto.PickupInstructions))
                 booking.PickupInstructions = dto.PickupInstructions.Trim();
 

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Rent_Lehenga_Project.Data;
@@ -123,6 +124,34 @@ public class ListingsController : ControllerBase
     }
 
     /// <summary>
+    /// 4B. Mobile Availability Calendar Endpoint for a specific Listing
+    /// </summary>
+    [HttpGet("{id}/availability")]
+    public async Task<IActionResult> GetListingAvailability(long id)
+    {
+        var listing = await _context.Listings
+            .Include(l => l.Owner)
+            .Include(l => l.Photos)
+            .Include(l => l.Bookings)
+            .FirstOrDefaultAsync(l => l.Id == id);
+
+        if (listing == null)
+            return NotFound(new { message = "Listing not found." });
+
+        var dto = MapToDto(listing);
+        return Ok(new
+        {
+            listingId = dto.Id,
+            inventoryCode = dto.InventoryCode,
+            title = dto.Title,
+            stockQty = dto.StockQty,
+            availableStock = dto.AvailableStock,
+            includedItems = dto.IncludedItems,
+            bookedDates = dto.BookedDates
+        });
+    }
+
+    /// <summary>
     /// 5. Create New Listing with Photos (Admin In-House, B2B Shop, or P2P Lady)
     /// </summary>
     [HttpPost]
@@ -170,7 +199,9 @@ public class ListingsController : ControllerBase
             StockQty = dto.StockQty > 0 ? dto.StockQty : 1,
             InventoryCode = string.IsNullOrWhiteSpace(dto.InventoryCode) ? null : dto.InventoryCode.Trim(),
             GarmentCondition = string.IsNullOrWhiteSpace(dto.GarmentCondition) ? "Mint / Showpiece (Dry-Cleaned)" : dto.GarmentCondition.Trim(),
-            IncludedItemsJson = string.IsNullOrWhiteSpace(dto.IncludedItemsJson) ? null : dto.IncludedItemsJson.Trim(),
+            IncludedItemsJson = !string.IsNullOrWhiteSpace(dto.IncludedItemsJson)
+                ? dto.IncludedItemsJson.Trim()
+                : (dto.IncludedItems != null && dto.IncludedItems.Any() ? JsonSerializer.Serialize(dto.IncludedItems) : null),
             Status = initialStatus,
             VerifiedAt = (initialStatus == ListingStatus.Active) ? DateTime.UtcNow : null,
             CreatedAt = DateTime.UtcNow,
@@ -307,12 +338,40 @@ public class ListingsController : ControllerBase
         BookingStatus.Delivered
     };
 
+    private static List<string> ParseIncludedItems(string? json, string? title)
+    {
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                var parsed = JsonSerializer.Deserialize<List<string>>(json);
+                if (parsed != null && parsed.Count > 0)
+                    return parsed.Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+            }
+            catch { }
+        }
+
+        var lower = (title ?? "").ToLower();
+        var defaults = new List<string>
+        {
+            "Main Lehenga Skirt",
+            "Embroidered Blouse / Choli",
+            "Primary Bridal Dupatta"
+        };
+        if (lower.Contains("double dupatta") || lower.Contains("veil"))
+            defaults.Add("Second Veil / Odhani");
+        if (lower.Contains("jewellery") || lower.Contains("potli"))
+            defaults.Add("Latkan / Jewellery / Potli Pouch");
+        return defaults;
+    }
+
     // Helper to map entity to response DTO
     private static ListingResponseDto MapToDto(Listing l)
     {
         var totalStock = l.StockQty > 0 ? l.StockQty : 1;
         var activeCount = l.Bookings?.Count(b => ActiveRentalStatuses.Contains(b.Status)) ?? 0;
         var available = Math.Max(0, totalStock - activeCount);
+        var includedItemsList = ParseIncludedItems(l.IncludedItemsJson, l.Title);
         var bookedSlots = l.Bookings?
             .Where(b => CalendarBlockedStatuses.Contains(b.Status))
             .OrderBy(b => b.StartDate)
@@ -350,7 +409,8 @@ public class ListingsController : ControllerBase
             StockQty = totalStock,
             InventoryCode = !string.IsNullOrWhiteSpace(l.InventoryCode) ? l.InventoryCode : $"INV-{l.Id:D4}",
             GarmentCondition = !string.IsNullOrWhiteSpace(l.GarmentCondition) ? l.GarmentCondition : "Mint / Showpiece (Dry-Cleaned)",
-            IncludedItemsJson = l.IncludedItemsJson,
+            IncludedItemsJson = !string.IsNullOrWhiteSpace(l.IncludedItemsJson) ? l.IncludedItemsJson : JsonSerializer.Serialize(includedItemsList),
+            IncludedItems = includedItemsList,
             ActiveBookingsCount = activeCount,
             AvailableStock = available,
             IsOutOfStock = available <= 0,

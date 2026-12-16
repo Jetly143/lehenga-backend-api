@@ -375,3 +375,53 @@ Authorization: Bearer <YOUR_JWT_TOKEN>
    - 📸 Slot 2: Back Latkan / Blouse Cut
    - 📸 Slot 3: Zari & Embroidery Closeup
    - 📸 Slot 4: Dupatta Border
+
+---
+
+## 📱 6. Mobile-Ready Included Items, Calendar & Safeguard Fields (v2 Additions)
+
+> All listing & booking endpoints now expose strongly typed JSON arrays (no manual string JSON parsing required in iOS/Android/Flutter/React Native).
+
+### A. Listing Payload (`GET /api/listings`, `GET /api/listings/{id}`, `GET /api/listings/{id}/availability`)
+- **`includedItems`** (`string[]`): Exact pieces & accessories included in the box (e.g. `["Main Lehenga Skirt", "Embroidered Blouse / Choli", "Primary Bridal Dupatta"]`). You can also send `"includedItems": [...]` in `POST /api/listings`.
+- **`bookedDates`** (`BookedDateSlot[]`): All active & pending reserved date windows on that outfit so Mobile renders Free vs Booked dates on the calendar:
+```json
+{
+  "id": 18,
+  "inventoryCode": "INV-0018",
+  "garmentCondition": "Brand New With Designer Tags",
+  "includedItems": [
+    "Main Lehenga Skirt",
+    "Embroidered Blouse / Choli",
+    "Primary Bridal Dupatta",
+    "Second Veil / Odhani"
+  ],
+  "bookedDates": [
+    {
+      "bookingId": 16,
+      "orderCode": "LV-1016",
+      "startDate": "2026-12-25",
+      "endDate": "2026-12-26",
+      "status": "PENDING_OWNER_APPROVAL"
+    }
+  ]
+}
+```
+- **Date Conflict Guard (`POST /api/bookings`):** Only overlapping booked date windows are blocked (`400 Bad Request`). Free dates remain bookable. Pass `"policyAccepted": true` when submitting.
+
+### B. Booking Response Extensions (`GET /api/bookings`, `GET /api/bookings/{id}`)
+- **`listingIncludedItems`** (`string[]`): Outfit items configured by the owner.
+- **`packingChecklist`** (`[{ "item": string, "packed": bool }]`): Verified pre-dispatch packing items.
+- **`prePackPhotos`** (`[{ "label": string, "url": string }]`): Pre-pack outfit & accessory photos.
+- **Safeguard Fields:** `inventoryCode`, `preDispatchCondition`, `tamperSealCode`, `backupCourierName`, `backupCourierPhone`, `pickupInstructions`, `returnReminderSentAt`, `returnReceivedAt`, `customerIssueReportedAt`, `customerIssueType`, `customerIssueDetails`, `returnConditionGrade`, `returnConditionNotes`, `depositRefundStatus`.
+
+### C. Additional Safeguard & Notification Endpoints
+| Method | Endpoint | Body / Query | Purpose |
+| :---: | :--- | :--- | :--- |
+| `GET` | `/api/listings/{id}/availability` | `id` | Lightweight availability calendar & `includedItems` |
+| `POST` | `/api/bookings/{id}/report-issue` | `{ issueType, details, photoUrl }` | Prompt missing jewellery / damaged item support |
+| `POST` | `/api/bookings/{id}/send-return-reminder` | `—` | Sends `RETURN_REMINDER` alert to customer |
+| `PUT` | `/api/bookings/{id}/backup-courier` | `{ backupCourierName, backupCourierPhone }` | Standby courier for event SLA |
+| `GET` | `/api/notifications?userId={id}` | `userId` | Returns `{ unreadCount, notifications }` |
+| `PUT` | `/api/notifications/{id}/read` | `id` | Mark notification read |
+| `PUT` | `/api/notifications/read-all?userId={id}` | `userId` | Mark all unread notifications read |

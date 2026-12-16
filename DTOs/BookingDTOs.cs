@@ -39,9 +39,10 @@ public class BookingStageUpdateDto
     public string? InventoryCode { get; set; }
     public string? PreDispatchCondition { get; set; }
     public string? TamperSealCode { get; set; }
-    public string? ListingIncludedItemsJson { get; set; }
     public string? PackingChecklistJson { get; set; }
+    public List<PackingChecklistItemDto>? PackingChecklist { get; set; }
     public string? PrePackPhotosJson { get; set; }
+    public List<PrePackPhotoDto>? PrePackPhotos { get; set; }
     public string? PickupInstructions { get; set; }
     public string? ReturnConditionGrade { get; set; }
     public string? ReturnConditionNotes { get; set; }
@@ -128,8 +129,11 @@ public class BookingResponseDto
     public string? PreDispatchCondition { get; set; }
     public string? TamperSealCode { get; set; }
     public string? ListingIncludedItemsJson { get; set; }
+    public List<string> ListingIncludedItems { get; set; } = new List<string>();
     public string? PackingChecklistJson { get; set; }
+    public List<PackingChecklistItemDto> PackingChecklist { get; set; } = new List<PackingChecklistItemDto>();
     public string? PrePackPhotosJson { get; set; }
+    public List<PrePackPhotoDto> PrePackPhotos { get; set; } = new List<PrePackPhotoDto>();
     public string? BackupCourierName { get; set; }
     public string? BackupCourierPhone { get; set; }
     public string? PickupInstructions { get; set; }
@@ -149,4 +153,16 @@ public class BookingResponseDto
     public string? TransactionId { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+}
+
+public class PackingChecklistItemDto
+{
+    public string Item { get; set; } = string.Empty;
+    public bool Packed { get; set; }
+}
+
+public class PrePackPhotoDto
+{
+    public string Label { get; set; } = string.Empty;
+    public string Url { get; set; } = string.Empty;
 }
